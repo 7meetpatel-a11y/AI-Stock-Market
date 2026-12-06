@@ -1,0 +1,342 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: stockai_postgres
+    environment:
+      POSTGRES_DB: stockai
+      POSTGRES_USER: stockai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stockai_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init-scripts:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockai -d stockai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+
+  # Cache & Message Broker
+  redis:
+    image: redis:7-alpine
+    container_name: stockai_redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_backend
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+      - PYTHONPATH=/app
+    volumes:
+      - ./backend:/app
+      - backend_cache:/root/.cache/pip
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  # Celery Workers - Market Data
+  celery_market_data:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_market_data
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    command: celery -A app.workers.celery_app worker -Q market_data -c 4 --loglevel=info
+
+  # Celery Workers - Predictions
+  celery_predictions:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_predictions
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    command: celery -A app.workers.celery_app worker -Q predictions -c 2 --loglevel=info
+
+  # Celery Workers - Signals
+  celery_signals:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_signals
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    command: celery -A app.workers.celery_app worker -Q signals -c 2 --loglevel=info
+
+  # Celery Workers - News
+  celery_news:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_news
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    command: celery -A app.workers.celery_app worker -Q news -c 2 --loglevel=info
+
+  # Celery Workers - Notifications
+  celery_notifications:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_notifications
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    command: celery -A app.workers.celery_app worker -Q notifications -c 2 --loglevel=info
+
+  # Celery Beat Scheduler
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_celery_beat
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+    command: celery -A app.workers.celery_app beat --loglevel=info
+
+  # Celery Flower Monitoring
+  flower:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_flower
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://stockai:stockai_dev_password@postgres:5432/stockai
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=${SECRET_KEY:-dev_secret_key_change_in_production}
+      - ENVIRONMENT=development
+    volumes:
+      - ./backend:/app
+    ports:
+      - "5555:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+    command: celery -A app.workers.celery_app flower --port=5555
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: stockai_frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8000/api/v1
+      - NEXT_PUBLIC_WS_URL=http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - stockai_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    command: npm run dev
+
+  # Nginx Reverse Proxy (Production)
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: stockai_nginx
+  #   volumes:
+  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./nginx/ssl:/etc/nginx/ssl:ro
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   depends_on:
+  #     - frontend
+  #     - backend
+  #   networks:
+  #     - stockai_network
+
+networks:
+  stockai_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_cache:

@@ -1,0 +1,17 @@
+# StockAI Robots.txt
+User-agent: *
+Allow: /
+
+# Disallow private/admin routes
+Disallow: /api/
+Disallow: /_next/
+Disallow: /static/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /settings
+Disallow: /paper-trading
+Disallow: /analytics
+
+# Sitemap
+Sitemap: https://stockai.example.com/sitemap.xml
