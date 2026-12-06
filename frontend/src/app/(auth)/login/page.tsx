@@ -92,7 +92,6 @@ export default function LoginPage() {
   };
 
   // Handle OAuth error from URL params
-  const searchParams = useSearchParams();
   const oauthError = searchParams.get('error');
   if (oauthError) {
     toast.error(`OAuth error: ${oauthError}`);

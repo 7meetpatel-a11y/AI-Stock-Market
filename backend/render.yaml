@@ -1,0 +1,128 @@
+# Render Blueprint Configuration
+# Deploy with: render blueprint launch
+
+services:
+  # Backend API Service
+  - type: web
+    name: stockai-backend
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      alembic upgrade head && gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT --timeout 120 --keep-alive 5
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+    # Database will be added via environment variables
+    # Redis will be added via environment variables
+
+  # Celery Worker - Market Data
+  - type: worker
+    name: stockai-celery-market-data
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app worker -Q market_data -c 4 --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+  # Celery Worker - Predictions
+  - type: worker
+    name: stockai-celery-predictions
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app worker -Q predictions -c 2 --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+  # Celery Worker - Signals
+  - type: worker
+    name: stockai-celery-signals
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app worker -Q signals -c 2 --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+  # Celery Worker - News
+  - type: worker
+    name: stockai-celery-news
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app worker -Q news -c 2 --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+  # Celery Worker - Notifications
+  - type: worker
+    name: stockai-celery-notifications
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app worker -Q notifications -c 2 --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+  # Celery Beat Scheduler
+  - type: worker
+    name: stockai-celery-beat
+    env: python
+    region: oregon
+    plan: starter
+    buildCommand: |
+      pip install --no-cache-dir -r requirements.txt
+    startCommand: |
+      celery -A app.workers.celery_app beat --loglevel=info
+    envVars:
+      - key: PYTHONPATH
+        value: /opt/render/project/src
+      - key: ENVIRONMENT
+        value: production
+
+databases:
+  # PostgreSQL Database (optional - use external if preferred)
+  - name: stockai-db
+    plan: starter
+    region: oregon
+
+  # Redis for Celery/Caching
+  - name: stockai-redis
+    plan: starter
+    region: oregon

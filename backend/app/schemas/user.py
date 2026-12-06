@@ -14,7 +14,7 @@ class UserBase(BaseModel):
 
     email: EmailStr
     full_name: str = Field(..., min_length=1, max_length=255)
-    phone_number: Optional[str] = Field(None, pattern=r"^\+?[1-9]\d{1,14}$")
+    phone_number: Optional[str] = Field(None, pattern=r"^\+?[\d\s\-\(\)]{7,20}$")
 
 
 class UserCreate(UserBase):
