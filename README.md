@@ -206,7 +206,7 @@ ZERODHA_API_SECRET=your-secret
 
 **Frontend (.env.local)**
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1/endpoints
 NEXT_PUBLIC_WS_URL=http://localhost:8000
 ```
 
@@ -345,4 +345,5 @@ MIT License - see LICENSE file for details
 
 ---
 
-Built with ❤️ for Indian stock market traders and investors.
+Built with ❤️ for Indian stock market traders and investors.#   S t o c k A I  
+ 
